@@ -330,27 +330,27 @@ async function main(): Promise<void> {
     process.stdout.write(source + '\n');
   }
 
-  if (!lintFixes(changedFiles)) {
-    return;
-  }
+  // if (!lintFixes(changedFiles)) {
+  //   return;
+  // }
 
-  if (!verifyFixes(failingTestFiles)) {
-    return;
-  }
+  // if (!verifyFixes(failingTestFiles)) {
+  //   return;
+  // }
 
-  const branch = createHealBranch();
+  // const branch = createHealBranch();
 
-  const committed = commitAndPush(changedFiles, branch);
-  if (!committed) {
-    logger.warn('Nothing committed - skipping PR creation');
-    return;
-  }
+  // const committed = commitAndPush(changedFiles, branch);
+  // if (!committed) {
+  //   logger.warn('Nothing committed - skipping PR creation');
+  //   return;
+  // }
 
-  await createPullRequest(branch, analyses);
+  // await createPullRequest(branch, analyses);
 
-  logger.info('────────────────────────────────────────────────────────────');
-  logger.info('Self-healing process complete!');
-  logger.info('────────────────────────────────────────────────────────────');
+  // logger.info('────────────────────────────────────────────────────────────');
+  // logger.info('Self-healing process complete!');
+  // logger.info('────────────────────────────────────────────────────────────');
 }
 
 main().catch((err) => {

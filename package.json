@@ -10,7 +10,7 @@
     "codegen": "npx playwright codegen",
     "test:report": "npx playwright show-report",
     "install:browsers": "npx playwright install",
-    "heal": "tsx scripts/heal.ts",
+    "heal": "npx tsx scripts/heal.ts",
     "lint": "npx eslint",
     "lint:fix": "npx eslint --fix",
     "prepare": "husky"
