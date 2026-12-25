@@ -14,7 +14,7 @@ import logger from '../src/helpers/logger';
 import type { HealingContext } from '../src/reporters/failure-reporter';
 
 const FAILURES_PATH = 'test-results/failures.json';
-const OPENAI_MODEL = process.env.OPENAI_MODEL ?? 'gpt-5.4-mini';
+const OPENAI_MODEL = process.env.OPENAI_MODEL ?? 'gpt-5.6-sol';
 const BASE_BRANCH = process.env.BASE_BRANCH ?? 'master';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -64,13 +64,13 @@ async function callAi(context: HealingContext): Promise<AiResponse> {
 
 ## Failing Test Context
 
-A test has failed. There are four possible root causes — identify which applies and fix it:
+A test has failed. There are five possible root causes — identify which applies and fix it:
 
-1. **UI changed**: A locator, test-id, or visible text no longer matches because the app was updated.
-2. **Test typo**: A wrong or garbled string in the test file (e.g. \`'UserwqefTEs Login'\`) that doesn't match what the DOM actually shows.
+1. **Wrong locator in test file (*.spec.ts)**: A css-locator, test-id, or visible text of an element no longer matches because the UI of app was updated.
+2. **Typo in test file (*.spec.ts)**: A wrong or garbled string in the test file (e.g. \`'Loginn'\` instead of \`'Login'\`) that doesn't match what the DOM actually shows.
 3. **Wrong assertion logic**: The \`expect()\` matcher or \`.not\` negation is incorrect given what the page actually shows.
-4. **PageObject locator typo**: A locator in a page object is wrong (bad selector, wrong \`data-testid\`, etc.) even though the element exists in the DOM. Fix the locator in the page object only — do NOT touch the test file.
-5. **PageObject text constant typo**: The assertion passes a page object property as the expected value (e.g. \`toHaveText(pages.registerPage.backToHomeText)\`) and the string assigned to that constant in the page object is wrong or misspelled. Fix the constant's value in the page object — NEVER replace the property reference in the test with a hardcoded string.
+4. **Wrong locator in PageObject file (*.page.ts)**: A locator in a page object is wrong (bad selector, wrong \`data-testid\`, etc.) even though the element exists in the DOM. Fix the locator in the page object only — do NOT touch the test file.
+5. **Typo in PageObject file (*.page.ts)**: The assertion passes a page object property as the expected value (e.g. \`toHaveText(pages.registerPage.backToHomeText)\`) and the string assigned to that constant in the page object is wrong or misspelled. Fix the constant's value in the page object — NEVER replace the property reference in the test with a hardcoded string.
 
 ${domTreeSection}
 
@@ -98,9 +98,9 @@ Return ONLY valid JSON — no markdown, no explanation outside JSON:
 }`;
 
   const response = await client.chat.completions.create({
-    model: OPENAI_MODEL,
-    response_format: { type: 'json_object' },
-    messages: [{ role: 'user', content: prompt }],
+    model: OPENAI_MODEL, // 1. Model used for generating fixes
+    response_format: { type: 'json_object' }, // 2. Expecting LLM response to be a JSON object
+    messages: [{ role: 'user', content: prompt }], // 3. Providing previously created prompt to the LLM
   });
 
   const content = response.choices[0]?.message?.content;
@@ -276,8 +276,10 @@ async function main(): Promise<void> {
   }
 
   logger.info({ count: contexts.length }, 'Processing failures');
+  const healingStartedAt = performance.now();
   for (const ctx of contexts) {
     logger.info({ test: ctx.testTitle }, 'Analyzing test');
+    const analysisStartedAt = performance.now();
     try {
       // Build a context that reflects any fixes already applied to this file
       // (or its page objects) by earlier iterations of this loop, so that
@@ -300,11 +302,21 @@ async function main(): Promise<void> {
       }
       allFixes.push(...result.fixes);
       analyses.push(result.analysis);
+      logger.info(
+        { test: ctx.testTitle, durationMs: Math.round(performance.now() - analysisStartedAt) },
+        'Analysis duration'
+      );
     } catch (err) {
       logger.error({ test: ctx.testTitle, err }, 'AI call failed');
       allAnalysesSucceeded = false;
     }
   }
+
+  const healingDurationMs = Math.round(performance.now() - healingStartedAt);
+  logger.info(
+    { durationMs: healingDurationMs, durationSeconds: (healingDurationMs / 1000).toFixed(2) },
+    'Total failure analysis duration'
+  );
 
   if (!allAnalysesSucceeded) {
     logger.warn('Some AI analyses failed - skipping verification and commit');
@@ -330,27 +342,27 @@ async function main(): Promise<void> {
     process.stdout.write(source + '\n');
   }
 
-  // if (!lintFixes(changedFiles)) {
-  //   return;
-  // }
+  if (!lintFixes(changedFiles)) {
+    return;
+  }
 
-  // if (!verifyFixes(failingTestFiles)) {
-  //   return;
-  // }
+  if (!verifyFixes(failingTestFiles)) {
+    return;
+  }
 
-  // const branch = createHealBranch();
+  const branch = createHealBranch();
 
-  // const committed = commitAndPush(changedFiles, branch);
-  // if (!committed) {
-  //   logger.warn('Nothing committed - skipping PR creation');
-  //   return;
-  // }
+  const committed = commitAndPush(changedFiles, branch);
+  if (!committed) {
+    logger.warn('Nothing committed - skipping PR creation');
+    return;
+  }
 
-  // await createPullRequest(branch, analyses);
+  await createPullRequest(branch, analyses);
 
-  // logger.info('────────────────────────────────────────────────────────────');
-  // logger.info('Self-healing process complete!');
-  // logger.info('────────────────────────────────────────────────────────────');
+  logger.info('────────────────────────────────────────────────────────────');
+  logger.info('Self-healing process complete!');
+  logger.info('────────────────────────────────────────────────────────────');
 }
 
 main().catch((err) => {
