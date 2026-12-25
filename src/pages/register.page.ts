@@ -8,6 +8,6 @@ export class RegisterPage extends BasePage {
 
   constructor(page: Page) {
     super(page);
-    this.loginHereLink = page.getByTestId('back-to-login-page-link');
+    this.loginHereLink = page.getByTestId('login-link');
   }
 }
