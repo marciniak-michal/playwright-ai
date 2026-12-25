@@ -1,7 +1,7 @@
 import { expect, test } from '../src/fixtures/index.fixture';
 
 /**
- * Experimental test suite for the self-healing layer evaluation.
+ * Experimental test suite for the self-healing layer evaluation
  *
  * ALL 35 tests in this file are intentionally broken and serve as input
  * for the self-healing pipeline. Each describe block represents one failure
